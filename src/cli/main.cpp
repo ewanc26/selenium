@@ -17,6 +17,9 @@
 #include <system_error>
 #include <sys/wait.h>
 #include <utility>
+#include <unistd.h>
+#include <ctime>
+#include "support_notice.hpp"
 
 #ifndef SELENIUM_RUNTIME_C
 #error "SELENIUM_RUNTIME_C must be defined"
@@ -114,6 +117,7 @@ int main(int argc, char **argv) {
         return 1;
     }
 
+    selenium::support::maybeShowSupportHint(std::cerr, isatty(STDOUT_FILENO) && isatty(STDERR_FILENO), selenium::support::defaultStatePath(), static_cast<long long>(std::time(nullptr)));
     std::ifstream in(input);
     if (!in) {
         std::cerr << "seleniumc: cannot read source file: " << input << "\n";
