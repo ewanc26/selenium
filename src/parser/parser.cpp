@@ -3,7 +3,6 @@
 #include <unordered_set>
 
 Parser::Parser(const std::vector<Token> &t) : tokens(t) {
-    // known types
     typeNames = {"int","float","single","ldouble","bool","schar","uchar","char","string","void",
                  "long","short","unsigned","signed","double","uint","ushort","ulong"};
 }
@@ -38,7 +37,6 @@ Program Parser::parse() {
 std::shared_ptr<Stmt> Parser::parseTopLevel() {
     if (check("RITUAL")) {
         advance();
-        // check if summon style? no, RITUAL is definition
         return parseFunctionDecl(false);
     }
     if (check("SUMMON")) {
@@ -57,7 +55,6 @@ std::shared_ptr<Stmt> Parser::parseTopLevel() {
 
 std::shared_ptr<TypeRef> Parser::parseType() {
     auto t = std::make_shared<TypeRef>();
-    // qualifiers
     while (check("CONST") || check("VOLATILE") || check("RESTRICT") || check("STATIC") || check("EXTERN")) {
         advance();
     }
@@ -94,22 +91,18 @@ std::shared_ptr<TypeRef> Parser::parseType() {
         else { t->kind = TypeKind::Named; t->name = v; }
     } else if (check("IDENT")) {
         std::string n = peek().value;
-        // check if it's a known type name
         if (typeNames.count(n)) { advance(); t->kind = TypeKind::Named; t->name = n; }
         else { advance(); t->kind = TypeKind::Named; t->name = n; }
     } else {
         throw std::runtime_error("expected type at line " + std::to_string(peek().line));
     }
-    // pointers
     while (match("*")) {
         auto inner = std::make_shared<TypeRef>();
         inner->kind = TypeKind::Ptr;
         inner->pointee = t;
         t = inner;
-        // qualifiers after *
         while (check("CONST") || check("VOLATILE") || check("RESTRICT")) advance();
     }
-    // arrays
     while (check("[")) {
         advance();
         if (check("INT")) { t->dims.push_back((int)peek().intValue); advance(); }
@@ -279,14 +272,12 @@ std::shared_ptr<Stmt> Parser::parseStatement() {
         auto inner = parseStatement();
         auto s = std::make_shared<Stmt>(); s->node = LabelStmt{lbl, inner}; return s;
     }
-    // try expression statement or assignment
     auto expr = parseExpression();
     if (match("=")) {
         auto val = parseExpression();
         expect(";", "expected ;");
         auto s = std::make_shared<Stmt>(); s->node = AssignStmt{expr, val}; return s;
     }
-    // compound assign
     if (check("+=")||check("-=")||check("*=")||check("/=")||check("%=")||check("&=")||check("|=")||check("^=")||check("<<=")||check(">>=")) {
         std::string op = peek().kind; advance();
         auto val = parseExpression();
@@ -466,7 +457,6 @@ std::shared_ptr<Expr> Parser::parsePostfix() {
             std::string op = peek().kind; advance();
             auto res = std::make_shared<Expr>(); res->node = PostfixExpr{e, op=="++"?PostfixOp::PostInc:PostfixOp::PostDec}; e = res;
         } else if (check("(") && std::holds_alternative<VarRef>(e->node)) {
-            // function call
             auto &vr = std::get<VarRef>(e->node);
             advance(); // (
             std::vector<std::shared_ptr<Expr>> args;
