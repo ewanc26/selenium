@@ -297,7 +297,6 @@ static void emitStmt(std::shared_ptr<Stmt> stmt, std::stringstream &ss, int inde
     if (std::holds_alternative<VarDeclStmt>(stmt->node)) {
         auto &v = std::get<VarDeclStmt>(stmt->node);
         ss << ind(indent) << emitType(v.type) << " " << v.name;
-        // handle arrays
         if (v.type->dims.size()) {
             for (auto d : v.type->dims) { if (d > 0) ss << "[" << d << "]"; else ss << "[]"; }
         } else if (v.type->kind == TypeKind::Array && v.type->elem) {
@@ -425,10 +424,8 @@ std::string emitProgram(const Program &prog) {
     std::stringstream ss;
     ss << "#include <stdio.h>\n#include <stdlib.h>\n#include <stdbool.h>\n#include <math.h>\n#include <string.h>\n\n";
     ss << "#ifndef NULL\n#define NULL ((void*)0)\n#endif\n\n";
-    // include runtime
     ss << "void selenium_print_int(long long);\nvoid selenium_print_float(double);\nvoid selenium_print_bool(_Bool);\nvoid selenium_print_char(char);\nvoid selenium_print_string(const char *);\nint selenium_read_int();\ndouble selenium_read_float();\n_Bool selenium_read_bool();\nchar selenium_read_char();\n\n";
-    
-    // forward decls for functions
+
     std::vector<std::shared_ptr<Stmt>> funcs;
     std::vector<std::shared_ptr<Stmt>> others;
     for (auto &it : prog.items) {
@@ -510,7 +507,6 @@ std::string emitProgram(const Program &prog) {
     func_ret_types()["sin"] = TypeKind::Float;
     func_ret_types()["cos"] = TypeKind::Float;
 
-    // function definitions
     for (auto &it : funcs) {
         auto &fn = std::get<FunctionDeclStmt>(it->node);
         if (fn.retType) func_ret_types()[fn.name] = fn.retType->kind;
@@ -528,8 +524,7 @@ std::string emitProgram(const Program &prog) {
         emitBlock(fn.body, ss, 0);
         ss << "\n";
     }
-    
-    // main
+
     ss << "int main() {\n";
     // Postponed top-level initializers run before any other statement.
     for (auto &[name, init] : postponed_inits) {
@@ -538,21 +533,17 @@ std::string emitProgram(const Program &prog) {
     for (auto &it : others) {
         if (std::holds_alternative<VarDeclStmt>(it->node)) {
             // Top-level variables were emitted as globals above.
-            // for now skip duplicates? or emit
         } else if (std::holds_alternative<FunctionDeclStmt>(it->node)) continue;
         else if (std::holds_alternative<StructDeclStmt>(it->node) || std::holds_alternative<UnionDeclStmt>(it->node) ||
                  std::holds_alternative<EnumDeclStmt>(it->node) || std::holds_alternative<AliasDeclStmt>(it->node)) continue;
         else {
-            // statement in main
             if (std::holds_alternative<VarDeclStmt>(it->node)) {
                 // already emitted as global? better track
             }
         }
     }
-    // easier: emit all non-decl items as statements in main? but better follow structure
     for (auto &it : others) {
         if (std::holds_alternative<VarDeclStmt>(it->node)) {
-            // emit as local if it was put in main context? no easier to just re-emit logic
             continue;
         } else if (std::holds_alternative<StructDeclStmt>(it->node) || std::holds_alternative<UnionDeclStmt>(it->node) ||
                  std::holds_alternative<EnumDeclStmt>(it->node) || std::holds_alternative<AliasDeclStmt>(it->node) ||
